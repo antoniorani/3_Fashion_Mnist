@@ -16,10 +16,10 @@ El modo rápido utiliza 5.000 ejemplos de entrenamiento y 1.000 de validación, 
 
 ## Desarrollo
 
-Sitio estático sin proceso de compilación. Para pruebas locales: `python -m http.server 8000` y abre `http://localhost:8000`. El navegador necesita acceso a jsDelivr y a los archivos gzip oficiales de Fashion-MNIST (aprox. 30 MB). No hay métricas simuladas ni modelos preentrenados.
+Sitio estático sin proceso de compilación. Para pruebas locales: `python -m http.server 8000` y abre `http://localhost:8000`. El navegador necesita acceso a jsDelivr y a los archivos gzip oficiales de Fashion-MNIST (aprox. 30 MB). No hay métricas simuladas ni modelos preentrenados. Utiliza un navegador con soporte de DecompressionStream (gzip). Se recomienda comprobar la carga y completar una prueba de entrenamiento antes de clase, especialmente si la red corporativa bloquea CDN o GitHub Raw.
 
 ## Fuentes
 
 - [Fashion-MNIST, Zalando Research (MIT)](https://github.com/zalandoresearch/fashion-mnist)
 - [TensorFlow.js](https://www.tensorflow.org/js)
-- Notebook de referencia del curso: `3_Fashion_Mnist.ipynb`.
+- Notebook original del curso: `3_Fashion_Mnist.ipynb` (material docente de referencia, no incluido en este repositorio).
