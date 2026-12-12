@@ -196,7 +196,7 @@ function disposeModel(){
 }
 function clearEvaluation(){
   matrixGroups=null;activeCell=null;activePosition=0;
-  show('evalResults',false);show('nextError',false);$('evalProgress').value=0;
+  show('evalResults',false);show('cellExample',false);show('nextError',false);$('evalProgress').value=0;
   say('evalStatus','Aún no se ha realizado la evaluación completa.');
   $('matrix').replaceChildren();say('matrixDetail','');
 }
@@ -359,7 +359,8 @@ function showCell(){
   if(!activeCell||!matrixGroups)return;
   const [i,j]=activeCell,g=matrixGroups[i][j];if(!g.length)return;
   testIndex=g[activePosition%g.length];predict();
-  say('matrixDetail',fmt(g.length)+' imágenes: '+names[i]+' → '+names[j]+'. Ejemplo '+(activePosition%g.length+1)+' de '+fmt(g.length)+'. La predicción aparece en el panel superior.');
+  paint($('cellCanvas'),pixels('test',testIndex));show('cellExample',true);
+  say('matrixDetail',fmt(g.length)+' imágenes: '+names[i]+' → '+names[j]+'. Ejemplo '+(activePosition%g.length+1)+' de '+fmt(g.length)+'. Consulta las probabilidades en el panel superior.');
   say('nextError',i===j?'Ver otro acierto de esa celda':'Ver otro error de esa celda');show('nextError',g.length>1);
 }
 $('nextError').onclick=()=>{activePosition++;showCell()};
