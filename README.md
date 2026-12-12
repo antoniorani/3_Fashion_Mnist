@@ -1,5 +1,7 @@
 # Fashion AI Lab
 
+Autor: Antonio Ramos Nieto.
+
 Práctica interactiva del Curso de Inteligencia Artificial y Estadística de Datos. Aprende a clasificar imágenes con una red neuronal entrenada realmente en tu navegador.
 
 ## Publicación
@@ -12,7 +14,7 @@ Abre la web en un navegador actualizado (Chrome, Edge, Firefox o Safari). Requie
 
 Recorrido: explorar datos, entender píxeles y normalización, configurar la red, entrenar y evaluar con imágenes de prueba independientes. Cambia una variable cada vez y compara los intentos.
 
-El modo rápido utiliza 5.000 ejemplos de entrenamiento y 1.000 de validación, con dos capas de 64 y 32 neuronas y 8 épocas. El preset original recupera 55.000/5.000, 300/300 neuronas, ReLU, Softmax, SGD (0,01), lotes de 32 y 30 épocas. Es más exigente y puede tardar bastante. Las muestras reducidas proceden de los conjuntos originales, con orden reproducible y sin solapamiento. La evaluación usa las 10.000 imágenes oficiales de test. La pérdida categórica con etiquetas one-hot es equivalente a la sparse categorical crossentropy del notebook.
+La configuración inicial utiliza 5.000 ejemplos de entrenamiento y 1.000 de validación, con dos capas de 64 y 32 neuronas, ReLU y 8 épocas. Se pueden configurar de 1 a 5 capas ocultas, cada una con su número de neuronas y activación; la salida tiene 10 neuronas y debe usar Softmax. Por decisión didáctica, Softmax se reserva para la salida (no se considera matemáticamente inválida en otros contextos). Se admiten de 1 a 15 épocas. El optimizador SGD, la tasa de aprendizaje 0,01, el tamaño de lote 64 y la entropía cruzada categórica quedan fijos. Las muestras reducidas proceden de los conjuntos originales, con orden reproducible y sin solapamiento. La evaluación usa las 10.000 imágenes oficiales de test.
 
 ## Desarrollo
 
