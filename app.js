@@ -10,13 +10,13 @@ const show=(id,b)=>$(id).hidden=!b;
 const base='https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/';
 const fallback='https://storage.googleapis.com/tensorflow/tf-keras-datasets/';
 let data=null, loading=false, training=false, evaluating=false, stopped=false, page=0;
-let model=null, optim=null, modelConfig=null, trained=false, history=[], attempts=[], epochTotal=8, configLayers=[{units:64,activation:'relu'},{units:32,activation:'relu'},{units:32,activation:'relu'},{units:16,activation:'relu'},{units:16,activation:'relu'}];
+let model=null, optim=null, modelConfig=null, trained=false, history=[], attempts=[], epochTotal=8, configLayers=Array.from({length:5},()=>({units:null,activation:''}));
 const activationNames={relu:'ReLU',sigmoid:'Sigmoide',tanh:'Tanh',linear:'Lineal',softmax:'Softmax'};
 const DEFAULTS=Object.freeze({optimizer:'sgd',rate:0.01,batch:64});
 let configChecked=false;
 let trainOrder=null, valOrder=null, pixelIndex=0, px=14,py=14,testIndex=0, matrixGroups=null, activeCell=null, activePosition=0;
 const nav=[...document.querySelectorAll('[data-step]')], pages=[...document.querySelectorAll('[data-page]')];
-const cfgIds=['trainSize','layerCount','outputActivation','epochs'];
+const cfgIds=['trainSize','layerCount','outputUnits','outputActivation','epochs'];
 function fail(message){say('globalError',message);show('globalError',true)}
 function clearError(){show('globalError',false)}
 function locked(){return loading||training||evaluating}
@@ -163,10 +163,14 @@ function units(){
     const fields=document.createElement('div');fields.className='layer-fields';
     const neuronLabel=document.createElement('label');neuronLabel.textContent='Neuronas';
     const n=document.createElement('select');n.id='units-'+i;n.setAttribute('aria-label','Neuronas de la capa '+(i+1));
+    n.required=true;const nPlaceholder=new Option('Seleccionar…','');nPlaceholder.disabled=true;n.add(nPlaceholder);
     [8,16,32,64,128,256,300,512].forEach(v=>n.add(new Option(v,v)));
-    n.value=configLayers[i].units;n.onchange=()=>{configLayers[i].units=+n.value;changed()};neuronLabel.append(n);
+    n.value=configLayers[i].units??'';n.onchange=()=>{configLayers[i].units=n.value?+n.value:null;changed()};
+    const nError=document.createElement('small');nError.className='field-error';nError.id='units-error-'+i;nError.hidden=true;
+    neuronLabel.append(n,nError);
     const activationLabel=document.createElement('label');activationLabel.textContent='Función de activación';
     const a=document.createElement('select');a.id='activation-'+i;a.setAttribute('aria-label','Activación de la capa '+(i+1));
+    a.required=true;const aPlaceholder=new Option('Seleccionar…','');aPlaceholder.disabled=true;a.add(aPlaceholder);
     Object.entries(activationNames).forEach(([value,label])=>a.add(new Option(label,value)));
     a.value=configLayers[i].activation;a.onchange=()=>{configLayers[i].activation=a.value;changed()};
     const error=document.createElement('small');error.className='field-error';error.id='activation-error-'+i;error.hidden=true;
@@ -175,59 +179,75 @@ function units(){
 }
 function config(){
   const size=+$('trainSize').value;
-  return {size,val:size===55000?5000:1000,layers:configLayers.slice(0,+$('layerCount').value).map(layer=>({...layer})),outputActivation:$('outputActivation').value,epochs:+$('epochs').value,...DEFAULTS};
+  return {size,val:size===55000?5000:1000,layers:configLayers.slice(0,+$('layerCount').value).map(layer=>({...layer})),outputUnits:$('outputUnits').value?+$('outputUnits').value:null,outputActivation:$('outputActivation').value,epochs:+$('epochs').value,...DEFAULTS};
 }
 function configErrors(c){
   const errors=[];
   if(!Number.isInteger(c.epochs)||c.epochs<1||c.epochs>15)errors.push({field:'epochs',message:'Selecciona entre 1 y 15 épocas.'});
   c.layers.forEach((layer,i)=>{
-    if(!['relu','sigmoid','tanh','linear'].includes(layer.activation))errors.push({field:'activation-'+i,error:'activation-error-'+i,message:'En esta práctica utiliza ReLU, Sigmoide, Tanh o Lineal en las capas ocultas. Reserva Softmax para la salida.'});
+    if(![8,16,32,64,128,256,300,512].includes(layer.units))errors.push({field:'units-'+i,error:'units-error-'+i,message:'Selecciona el número de neuronas de esta capa.'});
+    if(!layer.activation)errors.push({field:'activation-'+i,error:'activation-error-'+i,message:'Selecciona una función de activación.'});
+    else if(!['relu','sigmoid','tanh','linear'].includes(layer.activation))errors.push({field:'activation-'+i,error:'activation-error-'+i,message:'En esta práctica utiliza ReLU, Sigmoide, Tanh o Lineal en las capas ocultas. Reserva Softmax para la salida.'});
   });
-  if(c.outputActivation!=='softmax')errors.push({field:'outputActivation',error:'outputError',message:'Selecciona Softmax: necesitamos diez probabilidades que sumen 1 para una clasificación multiclase.'});
+  if(c.outputUnits===null)errors.push({field:'outputUnits',error:'outputUnitsError',message:'Selecciona el número de neuronas de salida.'});
+  else if(c.outputUnits!==10)errors.push({field:'outputUnits',error:'outputUnitsError',message:'La salida debe tener 10 neuronas, una por cada categoría de ropa.'});
+  if(!c.outputActivation)errors.push({field:'outputActivation',error:'outputError',message:'Selecciona una función de activación para la salida.'});
+  else if(c.outputActivation!=='softmax')errors.push({field:'outputActivation',error:'outputError',message:'Selecciona Softmax: necesitamos diez probabilidades que sumen 1 para una clasificación multiclase.'});
   return errors;
 }
 function validateConfig(display=false){
   const errors=configErrors(config());
   if(display)configChecked=true;
   if(configChecked){
-    const fields=[...Array.from({length:+$('layerCount').value},(_,i)=>['activation-'+i,'activation-error-'+i]),['outputActivation','outputError'],['epochs',null]];
+    const fields=[...Array.from({length:+$('layerCount').value},(_,i)=>[['units-'+i,'units-error-'+i],['activation-'+i,'activation-error-'+i]]).flat(),['outputUnits','outputUnitsError'],['outputActivation','outputError'],['epochs',null]];
     fields.forEach(([field,error])=>{
       const issue=errors.find(e=>e.field===field),el=$(field);
       if(issue){el.setAttribute('aria-invalid','true');if(error)el.setAttribute('aria-describedby',error)}else{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby')}
       if(error){say(error,issue?issue.message:'');show(error,!!issue)}
     });
-    say('configError',errors.length?'Revisa las funciones de activación señaladas y corrige la configuración antes de continuar.':'');
+    say('configError',errors.length?'Completa los campos pendientes y corrige los errores señalados antes de continuar.':'');
     show('configError',errors.length>0);
     if(display&&errors.length){const first=$(errors[0].field);first.focus();first.scrollIntoView({block:'center',behavior:'instant'})}
   }
   return errors.length===0;
 }
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-function describe(c){return fmt(c.size)+' imágenes · '+c.layers.map(l=>l.units+' '+activationNames[l.activation]).join(' / ')+ ' · 10 '+activationNames[c.outputActivation]}
-function countParams(c){const a=[784,...c.layers.map(l=>l.units),10];return a.slice(1).reduce((s,n,i)=>s+(a[i]+1)*n,0)}
+function describe(c){return fmt(c.size)+' imágenes · '+c.layers.map(l=>(l.units??'?')+' '+(activationNames[l.activation]??'pendiente')).join(' / ')+' · '+(c.outputUnits??'?')+' '+(activationNames[c.outputActivation]??'pendiente')}
+function countParams(c){
+  const a=[784,...c.layers.map(l=>l.units),c.outputUnits];
+  if(a.some(n=>!Number.isInteger(n)||n<=0))return null;
+  return a.slice(1).reduce((s,n,i)=>s+(a[i]+1)*n,0)
+}
+function renderSplit(c=config()){
+  say('trainSplitCount',fmt(c.size));say('valSplitCount',fmt(c.val));
+}
 function svgElement(tag,attrs,text){
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
   if(text!==undefined)node.textContent=text;return node
 }
 function renderNetwork(){
-  const c=config();say('epochValue',c.epochs);say('paramCount',fmt(countParams(c)));
-  say('architecture','784 → '+c.layers.map(l=>l.units).join(' → ')+' → 10');
+  const c=config(),params=countParams(c);say('epochValue',c.epochs);say('paramCount',params===null?'—':fmt(params));
+  say('architecture','784 → '+c.layers.map(l=>l.units??'?').join(' → ')+' → '+(c.outputUnits??'?'));
+  renderSplit(c);
   say('totalLayers',c.layers.length+' '+(c.layers.length===1?'oculta':'ocultas')+' + 1 de salida');
   say('splitSummary',fmt(c.size)+' entrenamiento · '+fmt(c.val)+' validación · 10.000 prueba (separados)');
-  show('heavyWarning',c.size===55000||countParams(c)*c.size*c.epochs>12e9||c.size*c.epochs>200000);
+  show('heavyWarning',c.size===55000||(params!==null&&params*c.size*c.epochs>12e9)||c.size*c.epochs>200000);
   const svg=$('network');svg.replaceChildren();
-  const vals=[784,...c.layers.map(l=>l.units),10], cols=vals.map((n,i)=>{
-    const k=i===0?7:i===vals.length-1?10:Math.min(n,7);
-    return {x:65+i*590/(vals.length-1),ys:Array.from({length:k},(_,j)=>48+j*134/(k-1)),n};
+  const vals=[784,...c.layers.map(l=>l.units),c.outputUnits], cols=vals.map((n,i)=>{
+    const k=n===null?1:i===0?7:Math.min(n,i===vals.length-1?10:7);
+    return {x:65+i*590/(vals.length-1),ys:Array.from({length:k},(_,j)=>k===1?115:48+j*134/(k-1)),n};
   });
-  cols.slice(0,-1).forEach((a,i)=>a.ys.forEach(y=>cols[i+1].ys.forEach(z=>svg.append(svgElement('line',{x1:a.x,y1:y,x2:cols[i+1].x,y2:z,stroke:'#a6b4c0','stroke-opacity':.32,'stroke-width':.8})))));
+  cols.slice(0,-1).forEach((a,i)=>{if(a.n===null||cols[i+1].n===null)return;a.ys.forEach(y=>cols[i+1].ys.forEach(z=>svg.append(svgElement('line',{x1:a.x,y1:y,x2:cols[i+1].x,y2:z,stroke:'#a6b4c0','stroke-opacity':.32,'stroke-width':.8}))));});
   cols.forEach((col,i)=>{
     const input=i===0,output=i===cols.length-1;
-    col.ys.forEach(y=>svg.append(svgElement('circle',{cx:col.x,cy:y,r:output?6:8,fill:input?'#94a5b6':output?'#106d69':'#7868ba',stroke:'#fff','stroke-width':1.3})));
+    if(col.n===null){
+      svg.append(svgElement('circle',{cx:col.x,cy:115,r:16,fill:'#f8fafb',stroke:'#94a5b6','stroke-width':1.5,'stroke-dasharray':'4 3'}));
+      svg.append(svgElement('text',{x:col.x,y:120,'text-anchor':'middle','font-size':15},'?'));
+    }else col.ys.forEach(y=>svg.append(svgElement('circle',{cx:col.x,cy:y,r:output?6:8,fill:input?'#94a5b6':output?'#106d69':'#7868ba',stroke:'#fff','stroke-width':1.3})));
     svg.append(svgElement('text',{x:col.x,y:19,'text-anchor':'middle','font-size':15,'font-weight':650},input?'Entrada':output?'Salida':'Capa '+i));
-    svg.append(svgElement('text',{x:col.x,y:209,'text-anchor':'middle','font-size':16,'font-weight':700},fmt(col.n)));
-    svg.append(svgElement('text',{x:col.x,y:228,'text-anchor':'middle','font-size':12},input?'píxeles':output?activationNames[c.outputActivation]:activationNames[c.layers[i-1].activation]));
+    svg.append(svgElement('text',{x:col.x,y:209,'text-anchor':'middle','font-size':16,'font-weight':700},col.n===null?'—':fmt(col.n)));
+    svg.append(svgElement('text',{x:col.x,y:228,'text-anchor':'middle','font-size':12},input?'píxeles':(activationNames[output?c.outputActivation:c.layers[i-1].activation]??'Pendiente')));
   });
 }
 function disposeModel(){
@@ -249,7 +269,7 @@ function changed(){
   const c=config();if(modelConfig&&!same(c,modelConfig)){disposeModel();resetMetrics(c);clearEvaluation();say('trainStatus','Configuración modificada. Entrena un modelo nuevo.')}
   renderNetwork();renderTrainConfig();if(configChecked)validateConfig();updateNav();
 }
-cfgIds.forEach(id=>$(id).addEventListener(id==='epochs'?'input':'change',()=>{if(id==='layerCount')units();changed()}));
+cfgIds.forEach(id=>$(id).addEventListener(id==='epochs'?'input':'change',()=>{if(id==='layerCount'){for(let i=+$('layerCount').value;i<configLayers.length;i++)configLayers[i]={units:null,activation:''};units()}changed()}));
 function renderTrainConfig(){const c=config();say('runConfig',describe(c)+' · '+c.epochs+' épocas · '+fmt(c.val)+' validación')}
 function tensors(kind,ids,withLabels=true){
   const x=new Float32Array(ids.length*784),y=withLabels?new Float32Array(ids.length*10):null;
@@ -264,7 +284,7 @@ function tensors(kind,ids,withLabels=true){
 function makeModel(c){
   const net=tf.sequential();
   c.layers.forEach((layer,i)=>net.add(tf.layers.dense({units:layer.units,activation:layer.activation,...(i===0?{inputShape:[784]}:{})})));
-  net.add(tf.layers.dense({units:10,activation:c.outputActivation}));
+  net.add(tf.layers.dense({units:c.outputUnits,activation:c.outputActivation}));
   const opt=tf.train.sgd(c.rate);
   net.compile({optimizer:opt,loss:'categoricalCrossentropy',metrics:['accuracy']});
   return [net,opt]
